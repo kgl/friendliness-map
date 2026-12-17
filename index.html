@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>在當地交朋友有多難？× 氣溫、人均GDP與日照時數互動對照</title>
+  <!-- 載入 Tailwind CSS 與字體 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 自訂捲軸與滑桿外觀 */
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+    .node-group {
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .node-group.dimmed {
+      opacity: 0.14;
+    }
+    .node-group.selected circle {
+      stroke: #0f172a;
+      stroke-width: 3px;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen">
+  <!-- 主容器 -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+    <!-- 頁首標題區 -->
+    <header class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-2 border border-blue-100">
+          <span>📊 氣候、經濟與文化互動分析</span>
+          <span>•</span>
+          <span>129 個國家與地區</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+          在當地交朋友有多難？× 氣溫、人均GDP與日照相關性對照
+        </h1>
+        <p class="text-sm sm:text-base text-slate-500 mt-1">
+          結合 InterNations《外籍人士圈內人》友善度／交友難易度四象限與各國年均溫、人均GDP、年日照時數，多維度檢驗影響人情味的關鍵因素
+        </p>
+      </div>
+      <div class="text-sm text-slate-500 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm self-start md:self-auto">
+        目前顯示：<strong id="count-visible" class="text-slate-900 font-bold">0</strong> / <span id="count-total">0</span> 國
+      </div>
+    </header>
+
+    <!-- 即時統計數據卡片 -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div id="stat-label-x" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">氣溫 × 交友容易度 (X軸)</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="r-x" class="text-2xl font-extrabold text-slate-900">-</span>
+          <span id="r2-x" class="text-xs font-medium text-slate-500"></span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div id="stat-label-y" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">氣溫 × 當地人友善度 (Y軸)</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="r-y" class="text-2xl font-extrabold text-slate-900">-</span>
+          <span id="r2-y" class="text-xs font-medium text-slate-500"></span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div id="stat-label-comb" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">氣溫 × 綜合熱情指數</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="r-comb" class="text-2xl font-extrabold text-blue-600">-</span>
+          <span id="r2-comb" class="text-xs font-medium text-slate-500"></span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div id="stat-label-avg" class="text-xs font-semibold text-slate-500 uppercase tracking-wider">目前篩選平均氣溫</div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="avg-metric" class="text-2xl font-extrabold text-slate-900">-</span>
+          <span id="metric-range-label" class="text-xs font-medium text-slate-500"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 篩選與控制工具列 -->
+    <section class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col lg:flex-row flex-wrap items-stretch lg:items-center justify-between gap-4">
+      <!-- 搜尋與區域篩選 -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="relative flex-1 sm:flex-initial">
+          <input
+            type="text"
+            id="search-input"
+            placeholder="搜尋國家（台灣、日本、Mexico...）"
+            class="w-full sm:w-56 pl-3.5 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
+          />
+        </div>
+        <select
+          id="region-select"
+          class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+        >
+          <option value="ALL">全部地理區域</option>
+          <option value="亞洲">亞洲</option>
+          <option value="歐洲">歐洲</option>
+          <option value="美洲">美洲</option>
+          <option value="非洲">非洲</option>
+          <option value="中東">中東</option>
+          <option value="大洋洲">大洋洲</option>
+        </select>
+      </div>
+
+      <!-- 對照指標與著色模式切換 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-slate-500">對照指標：</span>
+        <div class="inline-flex flex-wrap p-1 bg-slate-100 rounded-xl gap-0.5">
+          <button
+            type="button"
+            data-mode="temp"
+            class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition bg-slate-900 text-white shadow-sm cursor-pointer"
+          >
+            🌡️ 年均氣溫
+          </button>
+          <button
+            type="button"
+            data-mode="gdp"
+            class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            💰 人均GDP
+          </button>
+          <button
+            type="button"
+            data-mode="sun"
+            class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            ☀️ 日照時數
+          </button>
+          <button
+            type="button"
+            data-mode="region"
+            class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition text-slate-600 hover:text-slate-900 cursor-pointer"
+          >
+            🌍 地理區域
+          </button>
+        </div>
+      </div>
+
+      <!-- 動態下限滑桿與重設 -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+          <span id="slider-label">最低氣溫：</span>
+          <input type="range" id="min-filter" min="-6" max="28" value="-6" step="1" class="w-24 sm:w-28 cursor-pointer" />
+          <span id="min-filter-val" class="w-14 text-right font-bold text-slate-900">-6°C</span>
+        </div>
+        <button
+          type="button"
+          id="reset-btn"
+          class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
+        >
+          重設條件
+        </button>
+      </div>
+    </section>
+
+    <!-- 主圖表雙欄區 -->
+    <main class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- 左側：四象限互動分佈圖 (佔 7 欄) -->
+      <div class="xl:col-span-7 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900">四象限互動分佈圖</h2>
+            <p class="text-xs text-slate-500">點擊任一國家可雙圖聯動鎖定標註</p>
+          </div>
+          <!-- 連續色階圖例 (氣溫 / GDP / 日照動態共用) -->
+          <div id="scale-legend" class="flex items-center gap-2 text-xs text-slate-500">
+            <span id="legend-min">冷 (-5°C)</span>
+            <div id="legend-bar" class="w-28 sm:w-36 h-2.5 rounded-full" style="background: linear-gradient(90deg, #1d4ed8 0%, #06b6d4 28%, #84cc16 55%, #f59e0b 78%, #dc2626 100%);"></div>
+            <span id="legend-max">熱 (28°C)</span>
+          </div>
+          <!-- 區域圖例 (切換至區域模式時顯示) -->
+          <div id="region-legend" class="hidden flex-wrap items-center gap-2 text-xs text-slate-600"></div>
+        </div>
+
+        <div class="relative w-full aspect-[4/3] min-h-[340px] sm:min-h-[480px] rounded-xl overflow-hidden border border-slate-200 select-none">
+          <svg id="quadrant-svg" viewBox="0 0 900 675" class="w-full h-full block"></svg>
+        </div>
+
+        <!-- 已選取國家詳情列 (行動裝置點擊也能清楚查看) -->
+        <div id="selected-banner" class="hidden mt-3 p-3 rounded-xl bg-slate-900 text-white text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+          <div id="selected-info" class="flex flex-wrap items-center gap-3"></div>
+          <button id="clear-selected" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold cursor-pointer">
+            取消鎖定
+          </button>
+        </div>
+      </div>
+
+      <!-- 右側：相關性迴歸散佈圖與洞察 (佔 5 欄) -->
+      <div class="xl:col-span-5 space-y-5">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 id="corr-title" class="text-base sm:text-lg font-bold text-slate-900">氣溫相關性迴歸散佈圖</h2>
+              <p id="corr-subtitle" class="text-xs text-slate-500">紅色虛線為線性迴歸趨勢線</p>
+            </div>
+            <select
+              id="y-metric"
+              class="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            >
+              <option value="comb">Y軸：綜合熱情指數</option>
+              <option value="x">Y軸：交友容易度 (X)</option>
+              <option value="y">Y軸：當地人友善度 (Y)</option>
+            </select>
+          </div>
+
+          <div class="w-full aspect-[4/3] min-h-[260px]">
+            <svg id="corr-svg" viewBox="0 0 520 390" class="w-full h-full block"></svg>
+          </div>
+
+          <!-- 關鍵觀察與反例快捷按鈕 -->
+          <div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900 mb-1.5">📊 關鍵觀察與有趣反例</h3>
+            <p id="insight-text" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              年平均氣溫與交友容易度呈現<strong class="text-slate-900">中高度正相關（r ≈ 0.63）</strong>：熱帶與亞熱帶國家（墨西哥、菲律賓、巴西、印尼）多集中在右上「一拍即合」；高緯度寒冷國家（北歐、德國、瑞士、奧地利）則高度集中在左下「感覺根本不可能」。點擊下方標籤可快速聚焦代表案例：
+            </p>
+            <div class="flex flex-wrap gap-2 mt-3">
+              <button type="button" class="chip px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white transition cursor-pointer" data-focus="台灣">🇹🇼 台灣</button>
+              <button type="button" class="chip px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white transition cursor-pointer" data-focus="日本">🇯🇵 日本</button>
+              <button type="button" class="chip px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white transition cursor-pointer" data-focus="瑞士">🇨🇭 瑞士 (高GDP冷淡)</button>
+              <button type="button" class="chip px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white transition cursor-pointer" data-focus="科威特">🇰🇼 科威特 (高溫高日照反例)</button>
+              <button type="button" class="chip px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white transition cursor-pointer" data-focus="墨西哥">🇲🇽 墨西哥 (一拍即合)</button>
+              <button type="button" class="chip px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-900 hover:text-white transition cursor-pointer" data-focus="冰島">🇮🇸 冰島 (極低日照)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 綜合分析結論區 -->
+    <section class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">📌 綜合分析結論：是什麼決定了「在當地交朋友有多難」？</h2>
+          <p class="text-xs text-slate-500 mt-0.5">以下三項指標與「綜合熱情指數」的即時 Pearson 相關係數（隨上方區域篩選同步更新）</p>
+        </div>
+      </div>
+
+      <!-- 三大指標相關性即時橫向對照 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-100">
+          <div class="text-xs font-bold text-rose-700">🌡️ 年平均氣溫（正向影響）</div>
+          <div id="comp-r-temp" class="text-xl font-extrabold text-slate-900 mt-1">-</div>
+          <p class="text-xs text-slate-600 mt-1">氣溫越溫暖，戶外與公共空間互動越頻繁，交友門檻顯著降低。</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-purple-50/70 border border-purple-100">
+          <div class="text-xs font-bold text-purple-700">💰 人均 GDP 對數（負向影響）</div>
+          <div id="comp-r-gdp" class="text-xl font-extrabold text-slate-900 mt-1">-</div>
+          <p class="text-xs text-slate-600 mt-1">通常是最強的反向指標：越富裕的社會越傾向個人主義與自給自足，核心社交圈較封閉。</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-100">
+          <div class="text-xs font-bold text-amber-700">☀️ 年平均日照時數（正向影響）</div>
+          <div id="comp-r-sun" class="text-xl font-extrabold text-slate-900 mt-1">-</div>
+          <p class="text-xs text-slate-600 mt-1">日照充沛有助於提升開放的社交氛圍，但高溫沙漠國因活動轉往室內而出現反例。</p>
+        </div>
+      </div>
+
+      <!-- 核心文字總結 -->
+      <div class="p-4 rounded-xl bg-slate-900 text-slate-100 space-y-2.5 text-sm leading-relaxed">
+        <p class="font-bold text-white text-base">
+          💡 一句話總結：氣候決定了「出門相遇的機率」，經濟決定了「彼此依賴的程度」，而文化決定了「禮貌與深交的距離」。
+        </p>
+        <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-300">
+          <li><strong class="text-white">「溫暖＋開發中」最容易一拍即合：</strong>拉丁美洲、東南亞與非洲多數國家兼具溫暖氣候與緊密社群文化，外籍人士最容易快速建立友誼。</li>
+          <li><strong class="text-white">「寒冷＋高所得」最容易感到疏離：</strong>北歐、德語區（瑞士、德國、奧地利）同時具備低溫、少日照與高人均 GDP，社會高度制度化且重視隱私，人際邊界感最強。</li>
+          <li><strong class="text-white">打破規律的兩大文化反例：</strong><span class="text-amber-300 font-semibold">波斯灣產油國</span>（科威特、卡達）高溫高日照卻極難交友，源於高所得與本地／外籍社群高度隔離；<span class="text-blue-300 font-semibold">台灣與日本</span>則展現東亞「親切客氣但難入核心圈」的文化特質。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 頁尾資料來源說明 -->
+    <footer class="text-center text-xs text-slate-400 pt-2 pb-4">
+      資料說明：四象限相對位置依據原圖（@RobertRamspcxi，大致參考 InterNations Expat Insider 調查之編輯估計）數位化；年平均氣溫參考 World Bank / CRU 氣候資料（°C）；人均 GDP 為 IMF / World Bank 名目估算值（千美元）；年日照時數參考 WMO 與各國主要城市氣象平均估算（小時／年）。
+    </footer>
+  </div>
+
+  <!-- 懸浮提示框 (Tooltip) -->
+  <div
+    id="tooltip"
+    class="fixed pointer-events-none hidden z-50 bg-slate-900/95 text-white px-3.5 py-2.5 rounded-xl shadow-xl text-xs max-w-[240px] border border-slate-700"
+  ></div>
+
+  <script>
+    /**
+     * 完整 129 國資料集
+     * x: 交友容易度 (-100 ~ +100)
+     * y: 當地人友善度 (-100 ~ +100)
+     * temp: 年平均氣溫 (°C)
+     * gdp: 人均名目 GDP (千美元, USD thousands)
+     * sun: 年平均日照時數 (小時/年)
+     */
+    const COUNTRIES = [
+      // 左上象限：親切但難以深交
+      {"en": "Bhutan", "zh": "不丹", "flag": "🇧🇹", "x": -13, "y": 82, "temp": 7.4, "gdp": 3.8, "sun": 2150, "region": "亞洲"},
+      {"en": "Taiwan", "zh": "台灣", "flag": "🇹🇼", "x": -16, "y": 73, "temp": 23.0, "gdp": 34.0, "sun": 1650, "region": "亞洲"},
+      {"en": "Turkey", "zh": "土耳其", "flag": "🇹🇷", "x": -5, "y": 65, "temp": 11.1, "gdp": 15.5, "sun": 2650, "region": "中東"},
+      {"en": "New Zealand", "zh": "紐西蘭", "flag": "🇳🇿", "x": -22, "y": 58, "temp": 10.6, "gdp": 48.5, "sun": 2050, "region": "大洋洲"},
+      {"en": "Uruguay", "zh": "烏拉圭", "flag": "🇺🇾", "x": -6, "y": 52, "temp": 17.6, "gdp": 23.0, "sun": 2480, "region": "美洲"},
+      {"en": "Ireland", "zh": "愛爾蘭", "flag": "🇮🇪", "x": -10, "y": 46, "temp": 9.3, "gdp": 106.0, "sun": 1450, "region": "歐洲"},
+      {"en": "Canada", "zh": "加拿大", "flag": "🇨🇦", "x": -37, "y": 40, "temp": -5.4, "gdp": 54.0, "sun": 2050, "region": "美洲"},
+      {"en": "Azerbaijan", "zh": "亞塞拜然", "flag": "🇦🇿", "x": -6, "y": 38, "temp": 12.0, "gdp": 7.4, "sun": 2200, "region": "亞洲"},
+      {"en": "Japan", "zh": "日本", "flag": "🇯🇵", "x": -75, "y": 33, "temp": 11.2, "gdp": 33.8, "sun": 1900, "region": "亞洲"},
+      {"en": "Australia", "zh": "澳洲", "flag": "🇦🇺", "x": -20, "y": 29, "temp": 21.7, "gdp": 65.5, "sun": 2850, "region": "大洋洲"},
+      {"en": "Cyprus", "zh": "賽普勒斯", "flag": "🇨🇾", "x": -5, "y": 30, "temp": 18.5, "gdp": 37.0, "sun": 3300, "region": "歐洲"},
+      {"en": "Chile", "zh": "智利", "flag": "🇨🇱", "x": -9, "y": 24, "temp": 8.5, "gdp": 17.0, "sun": 2700, "region": "美洲"},
+      {"en": "China", "zh": "中國", "flag": "🇨🇳", "x": -46, "y": 14, "temp": 7.0, "gdp": 13.1, "sun": 2150, "region": "亞洲"},
+      {"en": "UK", "zh": "英國", "flag": "🇬🇧", "x": -32, "y": 14, "temp": 8.5, "gdp": 52.0, "sun": 1490, "region": "歐洲"},
+      {"en": "Croatia", "zh": "克羅埃西亞", "flag": "🇭🇷", "x": -16, "y": 15, "temp": 10.9, "gdp": 23.0, "sun": 2200, "region": "歐洲"},
+      {"en": "South Korea", "zh": "南韓", "flag": "🇰🇷", "x": -63, "y": 9, "temp": 11.5, "gdp": 36.1, "sun": 2150, "region": "亞洲"},
+      {"en": "Slovenia", "zh": "斯洛維尼亞", "flag": "🇸🇮", "x": -38, "y": 6, "temp": 8.9, "gdp": 34.0, "sun": 1970, "region": "歐洲"},
+      {"en": "Singapore", "zh": "新加坡", "flag": "🇸🇬", "x": -17, "y": 7, "temp": 26.8, "gdp": 88.4, "sun": 2020, "region": "亞洲"},
+      {"en": "Botswana", "zh": "波札那", "flag": "🇧🇼", "x": -7, "y": 10, "temp": 21.5, "gdp": 7.8, "sun": 3300, "region": "非洲"},
+      {"en": "Andorra", "zh": "安道爾", "flag": "🇦🇩", "x": -27, "y": 2, "temp": 7.6, "gdp": 45.0, "sun": 2100, "region": "歐洲"},
+      {"en": "Mongolia", "zh": "蒙古", "flag": "🇲🇳", "x": -16, "y": 2, "temp": -0.7, "gdp": 6.4, "sun": 2790, "region": "亞洲"},
+
+      // 右上象限：一拍即合
+      {"en": "Fiji", "zh": "斐濟", "flag": "🇫🇯", "x": 82, "y": 87, "temp": 24.4, "gdp": 6.2, "sun": 2500, "region": "大洋洲"},
+      {"en": "Indonesia", "zh": "印尼", "flag": "🇮🇩", "x": 63, "y": 85, "temp": 25.9, "gdp": 5.0, "sun": 2450, "region": "亞洲"},
+      {"en": "Malawi", "zh": "馬拉威", "flag": "🇲🇼", "x": 72, "y": 84, "temp": 21.9, "gdp": 0.6, "sun": 2750, "region": "非洲"},
+      {"en": "Nepal", "zh": "尼泊爾", "flag": "🇳🇵", "x": 36, "y": 85, "temp": 8.1, "gdp": 1.4, "sun": 2530, "region": "亞洲"},
+      {"en": "Albania", "zh": "阿爾巴尼亞", "flag": "🇦🇱", "x": 27, "y": 83, "temp": 11.4, "gdp": 9.5, "sun": 2540, "region": "歐洲"},
+      {"en": "Samoa", "zh": "薩摩亞", "flag": "🇼🇸", "x": 43, "y": 82, "temp": 26.7, "gdp": 4.8, "sun": 2520, "region": "大洋洲"},
+      {"en": "Georgia", "zh": "喬治亞", "flag": "🇬🇪", "x": 6, "y": 81, "temp": 5.8, "gdp": 8.8, "sun": 2110, "region": "歐洲"},
+      {"en": "Mexico", "zh": "墨西哥", "flag": "🇲🇽", "x": 88, "y": 77, "temp": 21.0, "gdp": 14.0, "sun": 2600, "region": "美洲"},
+      {"en": "Thailand", "zh": "泰國", "flag": "🇹🇭", "x": 23, "y": 76, "temp": 26.3, "gdp": 7.5, "sun": 2630, "region": "亞洲"},
+      {"en": "Myanmar", "zh": "緬甸", "flag": "🇲🇲", "x": 13, "y": 75, "temp": 23.0, "gdp": 1.2, "sun": 2550, "region": "亞洲"},
+      {"en": "Bosnia", "zh": "波士尼亞", "flag": "🇧🇦", "x": 39, "y": 75, "temp": 9.9, "gdp": 8.6, "sun": 1850, "region": "歐洲"},
+      {"en": "Tanzania", "zh": "坦尚尼亞", "flag": "🇹🇿", "x": 48, "y": 75, "temp": 22.4, "gdp": 1.2, "sun": 2850, "region": "非洲"},
+      {"en": "Philippines", "zh": "菲律賓", "flag": "🇵🇭", "x": 60, "y": 73, "temp": 25.9, "gdp": 4.1, "sun": 2100, "region": "亞洲"},
+      {"en": "Colombia", "zh": "哥倫比亞", "flag": "🇨🇴", "x": 75, "y": 69, "temp": 24.5, "gdp": 7.9, "sun": 1950, "region": "美洲"},
+      {"en": "Sri Lanka", "zh": "斯里蘭卡", "flag": "🇱🇰", "x": 12, "y": 67, "temp": 26.9, "gdp": 4.0, "sun": 2700, "region": "亞洲"},
+      {"en": "Uganda", "zh": "烏干達", "flag": "🇺🇬", "x": 80, "y": 63, "temp": 22.8, "gdp": 1.1, "sun": 2350, "region": "非洲"},
+      {"en": "Panama", "zh": "巴拿馬", "flag": "🇵🇦", "x": 81, "y": 56, "temp": 25.4, "gdp": 19.3, "sun": 2250, "region": "美洲"},
+      {"en": "Brazil", "zh": "巴西", "flag": "🇧🇷", "x": 69, "y": 57, "temp": 25.0, "gdp": 10.3, "sun": 2400, "region": "美洲"},
+      {"en": "Paraguay", "zh": "巴拉圭", "flag": "🇵🇾", "x": 64, "y": 63, "temp": 23.6, "gdp": 6.4, "sun": 2700, "region": "美洲"},
+      {"en": "Ghana", "zh": "迦納", "flag": "🇬🇭", "x": 55, "y": 65, "temp": 27.2, "gdp": 2.3, "sun": 2400, "region": "非洲"},
+      {"en": "El Salvador", "zh": "薩爾瓦多", "flag": "🇸🇻", "x": 45, "y": 65, "temp": 24.5, "gdp": 5.5, "sun": 2950, "region": "美洲"},
+      {"en": "Rwanda", "zh": "盧安達", "flag": "🇷🇼", "x": 22, "y": 63, "temp": 17.9, "gdp": 1.0, "sun": 2250, "region": "非洲"},
+      {"en": "Guatemala", "zh": "瓜地馬拉", "flag": "🇬🇹", "x": 32, "y": 63, "temp": 23.5, "gdp": 6.1, "sun": 2550, "region": "美洲"},
+      {"en": "Laos", "zh": "寮國", "flag": "🇱🇦", "x": 5, "y": 60, "temp": 22.8, "gdp": 2.0, "sun": 2400, "region": "亞洲"},
+      {"en": "Armenia", "zh": "亞美尼亞", "flag": "🇦🇲", "x": 14, "y": 57, "temp": 7.2, "gdp": 8.5, "sun": 2500, "region": "亞洲"},
+      {"en": "Cambodia", "zh": "柬埔寨", "flag": "🇰🇭", "x": 24, "y": 56, "temp": 26.8, "gdp": 2.6, "sun": 2700, "region": "亞洲"},
+      {"en": "Jamaica", "zh": "牙買加", "flag": "🇯🇲", "x": 34, "y": 56, "temp": 24.9, "gdp": 7.2, "sun": 2950, "region": "美洲"},
+      {"en": "Cuba", "zh": "古巴", "flag": "🇨🇺", "x": 43, "y": 58, "temp": 25.2, "gdp": 9.5, "sun": 2900, "region": "美洲"},
+      {"en": "Argentina", "zh": "阿根廷", "flag": "🇦🇷", "x": 52, "y": 57, "temp": 14.8, "gdp": 13.0, "sun": 2550, "region": "美洲"},
+      {"en": "Zambia", "zh": "尚比亞", "flag": "🇿🇲", "x": 61, "y": 57, "temp": 21.4, "gdp": 1.3, "sun": 2950, "region": "非洲"},
+      {"en": "Kenya", "zh": "肯亞", "flag": "🇰🇪", "x": 42, "y": 52, "temp": 24.8, "gdp": 2.1, "sun": 2550, "region": "非洲"},
+      {"en": "Senegal", "zh": "塞內加爾", "flag": "🇸🇳", "x": 50, "y": 51, "temp": 27.9, "gdp": 1.8, "sun": 3080, "region": "非洲"},
+      {"en": "Morocco", "zh": "摩洛哥", "flag": "🇲🇦", "x": 15, "y": 50, "temp": 17.1, "gdp": 4.2, "sun": 3100, "region": "非洲"},
+      {"en": "Moldova", "zh": "摩爾多瓦", "flag": "🇲🇩", "x": 24, "y": 49, "temp": 9.5, "gdp": 7.4, "sun": 2100, "region": "歐洲"},
+      {"en": "Vietnam", "zh": "越南", "flag": "🇻🇳", "x": 33, "y": 49, "temp": 24.5, "gdp": 4.6, "sun": 2150, "region": "亞洲"},
+      {"en": "Dominican Rep.", "zh": "多明尼加", "flag": "🇩🇴", "x": 64, "y": 49, "temp": 24.6, "gdp": 11.7, "sun": 2750, "region": "美洲"},
+      {"en": "Jordan", "zh": "約旦", "flag": "🇯🇴", "x": 6, "y": 45, "temp": 18.3, "gdp": 4.7, "sun": 3300, "region": "中東"},
+      {"en": "Madagascar", "zh": "馬達加斯加", "flag": "🇲🇬", "x": 16, "y": 43, "temp": 22.7, "gdp": 0.5, "sun": 2750, "region": "非洲"},
+      {"en": "Oman", "zh": "阿曼", "flag": "🇴🇲", "x": 27, "y": 42, "temp": 25.6, "gdp": 21.0, "sun": 3500, "region": "中東"},
+      {"en": "Iran", "zh": "伊朗", "flag": "🇮🇷", "x": 34, "y": 43, "temp": 17.3, "gdp": 5.0, "sun": 3050, "region": "中東"},
+      {"en": "Peru", "zh": "秘魯", "flag": "🇵🇪", "x": 40, "y": 43, "temp": 19.6, "gdp": 8.3, "sun": 2100, "region": "美洲"},
+      {"en": "Costa Rica", "zh": "哥斯大黎加", "flag": "🇨🇷", "x": 48, "y": 43, "temp": 24.8, "gdp": 18.0, "sun": 2300, "region": "美洲"},
+      {"en": "Nicaragua", "zh": "尼加拉瓜", "flag": "🇳🇮", "x": 60, "y": 42, "temp": 24.9, "gdp": 2.8, "sun": 2650, "region": "美洲"},
+      {"en": "Venezuela", "zh": "委內瑞拉", "flag": "🇻🇪", "x": 70, "y": 42, "temp": 25.4, "gdp": 3.8, "sun": 2750, "region": "美洲"},
+      {"en": "India", "zh": "印度", "flag": "🇮🇳", "x": 4, "y": 38, "temp": 23.7, "gdp": 2.7, "sun": 2700, "region": "亞洲"},
+      {"en": "Malaysia", "zh": "馬來西亞", "flag": "🇲🇾", "x": 12, "y": 37, "temp": 25.4, "gdp": 13.0, "sun": 2250, "region": "亞洲"},
+      {"en": "Mozambique", "zh": "莫三比克", "flag": "🇲🇿", "x": 29, "y": 36, "temp": 23.8, "gdp": 0.7, "sun": 2750, "region": "非洲"},
+      {"en": "Honduras", "zh": "宏都拉斯", "flag": "🇭🇳", "x": 46, "y": 36, "temp": 23.5, "gdp": 3.4, "sun": 2550, "region": "美洲"},
+      {"en": "Ecuador", "zh": "厄瓜多", "flag": "🇪🇨", "x": 56, "y": 35, "temp": 21.9, "gdp": 6.7, "sun": 2150, "region": "美洲"},
+      {"en": "Nigeria", "zh": "奈及利亞", "flag": "🇳🇬", "x": 67, "y": 35, "temp": 26.8, "gdp": 1.1, "sun": 2500, "region": "非洲"},
+      {"en": "N. Macedonia", "zh": "北馬其頓", "flag": "🇲🇰", "x": 16, "y": 28, "temp": 9.8, "gdp": 8.6, "sun": 2340, "region": "歐洲"},
+      {"en": "Uzbekistan", "zh": "烏茲別克", "flag": "🇺🇿", "x": 29, "y": 28, "temp": 12.1, "gdp": 3.0, "sun": 2850, "region": "亞洲"},
+      {"en": "Zimbabwe", "zh": "辛巴威", "flag": "🇿🇼", "x": 43, "y": 29, "temp": 21.0, "gdp": 2.1, "sun": 3000, "region": "非洲"},
+      {"en": "Egypt", "zh": "埃及", "flag": "🇪🇬", "x": 60, "y": 29, "temp": 22.1, "gdp": 3.5, "sun": 3550, "region": "中東"},
+      {"en": "Lebanon", "zh": "黎巴嫩", "flag": "🇱🇧", "x": 60, "y": 23, "temp": 16.4, "gdp": 4.1, "sun": 3050, "region": "中東"},
+      {"en": "Spain", "zh": "西班牙", "flag": "🇪🇸", "x": 48, "y": 24, "temp": 13.3, "gdp": 35.7, "sun": 2750, "region": "歐洲"},
+      {"en": "Bangladesh", "zh": "孟加拉", "flag": "🇧🇩", "x": 38, "y": 24, "temp": 25.0, "gdp": 2.6, "sun": 2150, "region": "亞洲"},
+      {"en": "Greece", "zh": "希臘", "flag": "🇬🇷", "x": 27, "y": 24, "temp": 15.4, "gdp": 24.3, "sun": 2800, "region": "歐洲"},
+      {"en": "Portugal", "zh": "葡萄牙", "flag": "🇵🇹", "x": 16, "y": 24, "temp": 15.2, "gdp": 29.0, "sun": 2800, "region": "歐洲"},
+      {"en": "Algeria", "zh": "阿爾及利亞", "flag": "🇩🇿", "x": 6, "y": 24, "temp": 22.5, "gdp": 5.6, "sun": 3200, "region": "非洲"},
+      {"en": "USA", "zh": "美國", "flag": "🇺🇸", "x": 8, "y": 17, "temp": 8.6, "gdp": 85.4, "sun": 2550, "region": "美洲"},
+      {"en": "Ethiopia", "zh": "衣索比亞", "flag": "🇪🇹", "x": 16, "y": 17, "temp": 22.2, "gdp": 1.3, "sun": 2650, "region": "非洲"},
+      {"en": "Bolivia", "zh": "玻利維亞", "flag": "🇧🇴", "x": 25, "y": 17, "temp": 21.6, "gdp": 3.9, "sun": 2550, "region": "美洲"},
+      {"en": "Tunisia", "zh": "突尼西亞", "flag": "🇹🇳", "x": 37, "y": 17, "temp": 19.2, "gdp": 4.2, "sun": 3000, "region": "非洲"},
+      {"en": "Cameroon", "zh": "喀麥隆", "flag": "🇨🇲", "x": 48, "y": 18, "temp": 24.6, "gdp": 1.8, "sun": 2150, "region": "非洲"},
+      {"en": "Pakistan", "zh": "巴基斯坦", "flag": "🇵🇰", "x": 54, "y": 12, "temp": 20.2, "gdp": 1.6, "sun": 3050, "region": "亞洲"},
+      {"en": "Bahrain", "zh": "巴林", "flag": "🇧🇭", "x": 43, "y": 11, "temp": 27.2, "gdp": 30.0, "sun": 3350, "region": "中東"},
+      {"en": "South Africa", "zh": "南非", "flag": "🇿🇦", "x": 31, "y": 11, "temp": 17.8, "gdp": 6.4, "sun": 3100, "region": "非洲"},
+      {"en": "Namibia", "zh": "納米比亞", "flag": "🇳🇦", "x": 20, "y": 11, "temp": 20.0, "gdp": 4.6, "sun": 3600, "region": "非洲"},
+      {"en": "Montenegro", "zh": "蒙特內哥羅", "flag": "🇲🇪", "x": 8, "y": 11, "temp": 10.6, "gdp": 12.6, "sun": 2480, "region": "歐洲"},
+      {"en": "Kazakhstan", "zh": "哈薩克", "flag": "🇰🇿", "x": 11, "y": 4, "temp": 6.4, "gdp": 14.3, "sun": 2400, "region": "亞洲"},
+      {"en": "Italy", "zh": "義大利", "flag": "🇮🇹", "x": 20, "y": 4, "temp": 13.5, "gdp": 40.2, "sun": 2450, "region": "歐洲"},
+      {"en": "Serbia", "zh": "塞爾維亞", "flag": "🇷🇸", "x": 31, "y": 4, "temp": 10.6, "gdp": 12.5, "sun": 2110, "region": "歐洲"},
+      {"en": "Iraq", "zh": "伊拉克", "flag": "🇮🇶", "x": 39, "y": 4, "temp": 21.4, "gdp": 5.9, "sun": 3250, "region": "中東"},
+      {"en": "Romania", "zh": "羅馬尼亞", "flag": "🇷🇴", "x": 46, "y": 4, "temp": 8.8, "gdp": 20.0, "sun": 2120, "region": "歐洲"},
+
+      // 左下象限：感覺根本不可能
+      {"en": "Malta", "zh": "馬爾他", "flag": "🇲🇹", "x": -3, "y": -5, "temp": 19.2, "gdp": 43.0, "sun": 3000, "region": "歐洲"},
+      {"en": "Iceland", "zh": "冰島", "flag": "🇮🇸", "x": -59, "y": -9, "temp": 1.8, "gdp": 85.0, "sun": 1320, "region": "歐洲"},
+      {"en": "Monaco", "zh": "摩納哥", "flag": "🇲🇨", "x": -51, "y": -13, "temp": 13.6, "gdp": 135.0, "sun": 2720, "region": "歐洲"},
+      {"en": "Belgium", "zh": "比利時", "flag": "🇧🇪", "x": -31, "y": -9, "temp": 9.6, "gdp": 56.0, "sun": 1550, "region": "歐洲"},
+      {"en": "Hong Kong", "zh": "香港", "flag": "🇭🇰", "x": -33, "y": -16, "temp": 23.3, "gdp": 54.0, "sun": 1830, "region": "亞洲"},
+      {"en": "Lithuania", "zh": "立陶宛", "flag": "🇱🇹", "x": -44, "y": -20, "temp": 6.2, "gdp": 29.0, "sun": 1690, "region": "歐洲"},
+      {"en": "Belarus", "zh": "白俄羅斯", "flag": "🇧🇾", "x": -16, "y": -24, "temp": 6.2, "gdp": 8.0, "sun": 1800, "region": "歐洲"},
+      {"en": "Bulgaria", "zh": "保加利亞", "flag": "🇧🇬", "x": -6, "y": -24, "temp": 10.6, "gdp": 17.0, "sun": 2180, "region": "歐洲"},
+      {"en": "Netherlands", "zh": "荷蘭", "flag": "🇳🇱", "x": -34, "y": -26, "temp": 9.3, "gdp": 67.0, "sun": 1660, "region": "歐洲"},
+      {"en": "Luxembourg", "zh": "盧森堡", "flag": "🇱🇺", "x": -49, "y": -28, "temp": 8.7, "gdp": 135.0, "sun": 1730, "region": "歐洲"},
+      {"en": "France", "zh": "法國", "flag": "🇫🇷", "x": -33, "y": -32, "temp": 10.7, "gdp": 47.0, "sun": 1950, "region": "歐洲"},
+      {"en": "Estonia", "zh": "愛沙尼亞", "flag": "🇪🇪", "x": -24, "y": -34, "temp": 5.1, "gdp": 31.8, "sun": 1920, "region": "歐洲"},
+      {"en": "Slovakia", "zh": "斯洛伐克", "flag": "🇸🇰", "x": -53, "y": -35, "temp": 6.8, "gdp": 26.0, "sun": 2030, "region": "歐洲"},
+      {"en": "Hungary", "zh": "匈牙利", "flag": "🇭🇺", "x": -29, "y": -42, "temp": 9.8, "gdp": 23.3, "sun": 1990, "region": "歐洲"},
+      {"en": "Sweden", "zh": "瑞典", "flag": "🇸🇪", "x": -77, "y": -40, "temp": 2.1, "gdp": 58.0, "sun": 1820, "region": "歐洲"},
+      {"en": "Finland", "zh": "芬蘭", "flag": "🇫🇮", "x": -67, "y": -47, "temp": 1.7, "gdp": 54.5, "sun": 1850, "region": "歐洲"},
+      {"en": "Latvia", "zh": "拉脫維亞", "flag": "🇱🇻", "x": -56, "y": -48, "temp": 5.6, "gdp": 24.2, "sun": 1750, "region": "歐洲"},
+      {"en": "Liechtenstein", "zh": "列支敦斯登", "flag": "🇱🇮", "x": -80, "y": -50, "temp": 5.7, "gdp": 130.0, "sun": 1600, "region": "歐洲"},
+      {"en": "Qatar", "zh": "卡達", "flag": "🇶🇦", "x": -17, "y": -52, "temp": 27.2, "gdp": 80.0, "sun": 3450, "region": "中東"},
+      {"en": "Czechia", "zh": "捷克", "flag": "🇨🇿", "x": -43, "y": -54, "temp": 7.6, "gdp": 31.5, "sun": 1670, "region": "歐洲"},
+      {"en": "Denmark", "zh": "丹麥", "flag": "🇩🇰", "x": -85, "y": -58, "temp": 7.5, "gdp": 69.0, "sun": 1740, "region": "歐洲"},
+      {"en": "Germany", "zh": "德國", "flag": "🇩🇪", "x": -61, "y": -59, "temp": 8.5, "gdp": 55.0, "sun": 1630, "region": "歐洲"},
+      {"en": "Norway", "zh": "挪威", "flag": "🇳🇴", "x": -71, "y": -65, "temp": 1.5, "gdp": 90.0, "sun": 1660, "region": "歐洲"},
+      {"en": "Switzerland", "zh": "瑞士", "flag": "🇨🇭", "x": -75, "y": -71, "temp": 5.5, "gdp": 105.0, "sun": 1650, "region": "歐洲"},
+      {"en": "Austria", "zh": "奧地利", "flag": "🇦🇹", "x": -56, "y": -71, "temp": 6.4, "gdp": 58.0, "sun": 1880, "region": "歐洲"},
+      {"en": "Kuwait", "zh": "科威特", "flag": "🇰🇼", "x": -50, "y": -84, "temp": 25.4, "gdp": 32.0, "sun": 3380, "region": "中東"},
+
+      // 右下象限：慢熟，但深交後很忠誠
+      {"en": "UAE", "zh": "阿聯", "flag": "🇦🇪", "x": 5, "y": -5, "temp": 27.0, "gdp": 53.0, "sun": 3510, "region": "中東"},
+      {"en": "Kyrgyzstan", "zh": "吉爾吉斯", "flag": "🇰🇬", "x": 14, "y": -6, "temp": 1.6, "gdp": 2.1, "sun": 2600, "region": "亞洲"},
+      {"en": "Israel", "zh": "以色列", "flag": "🇮🇱", "x": 20, "y": -11, "temp": 19.2, "gdp": 53.0, "sun": 3310, "region": "中東"},
+      {"en": "Ukraine", "zh": "烏克蘭", "flag": "🇺🇦", "x": 8, "y": -18, "temp": 8.3, "gdp": 5.5, "sun": 1920, "region": "歐洲"},
+      {"en": "Saudi Arabia", "zh": "沙烏地阿拉伯", "flag": "🇸🇦", "x": 29, "y": -19, "temp": 24.7, "gdp": 32.5, "sun": 3230, "region": "中東"},
+      {"en": "Poland", "zh": "波蘭", "flag": "🇵🇱", "x": 19, "y": -28, "temp": 7.9, "gdp": 23.0, "sun": 1650, "region": "歐洲"},
+      {"en": "Russia", "zh": "俄羅斯", "flag": "🇷🇺", "x": 12, "y": -44, "temp": -5.1, "gdp": 14.4, "sun": 1730, "region": "歐洲"}
+    ];
+
+    const REGION_COLORS = {
+      "亞洲": "#e11d48",
+      "歐洲": "#2563eb",
+      "美洲": "#16a34a",
+      "非洲": "#d97706",
+      "中東": "#9333ea",
+      "大洋洲": "#0891b2"
+    };
+
+    /**
+     * 三大數值指標設定檔（驅動統計卡片、滑桿、圖例、散佈圖與洞察文案）
+     */
+    const METRIC_CONFIG = {
+      temp: {
+        name: "年均氣溫",
+        short: "氣溫",
+        unit: "°C",
+        axisTitle: "年平均氣溫 (°C)",
+        corrTitle: "氣溫相關性迴歸散佈圖",
+        corrSub: "紅色虛線為線性迴歸趨勢線",
+        sliderLabel: "最低氣溫：",
+        sliderMin: -6,
+        sliderMax: 28,
+        sliderStep: 1,
+        legendMin: "冷 (-5°C)",
+        legendMax: "熱 (28°C)",
+        gradient: "linear-gradient(90deg, #1d4ed8 0%, #06b6d4 28%, #84cc16 55%, #f59e0b 78%, #dc2626 100%)",
+        getRaw: c => c.temp,
+        getStatX: c => c.temp,
+        format: v => `${v.toFixed(1)} °C`,
+        formatSlider: v => `${v}°C`,
+        minDomain: -7,
+        maxDomain: 30,
+        ticks: [-5, 0, 5, 10, 15, 20, 25],
+        formatTick: v => `${v}°C`,
+        colorFn: t => interpolateStops(t, [
+          { v: -5, c: [29, 78, 216] },
+          { v: 6,  c: [6, 182, 212] },
+          { v: 15, c: [132, 204, 22] },
+          { v: 22, c: [245, 158, 11] },
+          { v: 28, c: [220, 38, 38] }
+        ]),
+        insight: `年平均氣溫與交友容易度呈現<strong class="text-slate-900">中高度正相關</strong>：熱帶與亞熱帶國家（墨西哥、菲律賓、巴西、印尼）多集中在右上「一拍即合」；高緯度寒冷國家（北歐、德國、瑞士、奧地利）則高度集中在左下「感覺根本不可能」。`
+      },
+      gdp: {
+        name: "人均GDP",
+        short: "人均GDP",
+        unit: "千美元",
+        axisTitle: "人均名目 GDP（對數刻度，千美元）",
+        corrTitle: "人均GDP相關性迴歸散佈圖",
+        corrSub: "X軸採對數刻度 (log₁₀)，便於跨所得階層對照",
+        sliderLabel: "最低GDP：",
+        sliderMin: 0,
+        sliderMax: 100,
+        sliderStep: 2,
+        legendMin: "低 ($1k)",
+        legendMax: "高 ($100k+)",
+        gradient: "linear-gradient(90deg, #059669 0%, #10b981 25%, #eab308 55%, #f97316 78%, #7c3aed 100%)",
+        getRaw: c => c.gdp,
+        getStatX: c => Math.log10(Math.max(0.4, c.gdp)),
+        format: v => `$${v.toFixed(1)}k`,
+        formatSlider: v => `$${v}k`,
+        minDomain: Math.log10(0.4),
+        maxDomain: Math.log10(160),
+        ticks: [1, 3, 10, 30, 100].map(v => Math.log10(v)),
+        formatTick: lv => {
+          const v = Math.round(Math.pow(10, lv));
+          return `$${v}k`;
+        },
+        colorFn: g => interpolateStops(Math.log10(Math.max(0.4, g)), [
+          { v: Math.log10(0.5), c: [5, 150, 105] },
+          { v: Math.log10(3),   c: [16, 185, 129] },
+          { v: Math.log10(12),  c: [234, 179, 8] },
+          { v: Math.log10(40),  c: [249, 115, 22] },
+          { v: Math.log10(120), c: [124, 58, 237] }
+        ]),
+        insight: `人均GDP與交友容易度呈現<strong class="text-slate-900">顯著負相關</strong>！高所得國家（瑞士、丹麥、挪威、盧森堡、新加坡等）普遍個人主義較強、生活步調緊湊且高度自給自足，外籍人士較難打入當地核心社交圈；開發中國家則常保有更緊密的社群互動。`
+      },
+      sun: {
+        name: "年日照時數",
+        short: "日照",
+        unit: "小時",
+        axisTitle: "年平均日照時數（小時／年）",
+        corrTitle: "年日照時數相關性迴歸散佈圖",
+        corrSub: "紅色虛線為線性迴歸趨勢線",
+        sliderLabel: "最低日照：",
+        sliderMin: 1200,
+        sliderMax: 3500,
+        sliderStep: 100,
+        legendMin: "陰雨 (1300h)",
+        legendMax: "充沛 (3500h)",
+        gradient: "linear-gradient(90deg, #334155 0%, #3b82f6 28%, #eab308 62%, #f97316 82%, #dc2626 100%)",
+        getRaw: c => c.sun,
+        getStatX: c => c.sun,
+        format: v => `${Math.round(v).toLocaleString()} h`,
+        formatSlider: v => `${v}h`,
+        minDomain: 1200,
+        maxDomain: 3700,
+        ticks: [1500, 2000, 2500, 3000, 3500],
+        formatTick: v => `${v}h`,
+        colorFn: s => interpolateStops(s, [
+          { v: 1300, c: [51, 65, 85] },
+          { v: 1850, c: [59, 130, 246] },
+          { v: 2450, c: [234, 179, 8] },
+          { v: 3000, c: [249, 115, 22] },
+          { v: 3550, c: [220, 38, 38] }
+        ]),
+        insight: `年日照時數與交友容易度呈<strong class="text-slate-900">正相關</strong>：日照充足的地區（如拉美、東南亞、地中海與非洲）戶外社交活動頻繁，人際氛圍更開放；反之陰雨或高緯度少日照國家（如冰島、英國、德國、北歐）多集中在左下角。但部分沙漠高日照國（如科威特、卡達）因酷熱轉往室內而形成明顯反例。`
+      }
+    };
+
+    // 應用程式狀態
+    let state = {
+      mode: "temp",        // "temp" | "gdp" | "sun" | "region"
+      activeMetric: "temp", // 散佈圖與統計卡片使用的數值指標 ("temp" | "gdp" | "sun")
+      region: "ALL",
+      search: "",
+      minVal: -6,
+      yMetric: "comb",     // "comb" | "x" | "y"
+      selected: null
+    };
+
+    /**
+     * 通用分段線性色彩內插函式
+     */
+    function interpolateStops(val, stops) {
+      const clamped = Math.max(stops[0].v, Math.min(stops[stops.length - 1].v, val));
+      for (let i = 0; i < stops.length - 1; i++) {
+        const a = stops[i], b = stops[i + 1];
+        if (clamped >= a.v && clamped <= b.v) {
+          const p = (clamped - a.v) / (b.v - a.v);
+          const r = Math.round(a.c[0] + (b.c[0] - a.c[0]) * p);
+          const g = Math.round(a.c[1] + (b.c[1] - a.c[1]) * p);
+          const bl = Math.round(a.c[2] + (b.c[2] - a.c[2]) * p);
+          return `rgb(${r},${g},${bl})`;
+        }
+      }
+      const last = stops[stops.length - 1].c;
+      return `rgb(${last[0]},${last[1]},${last[2]})`;
+    }
+
+    function getQuadrantName(c) {
+      if (c.x < 0 && c.y >= 0) return "親切但難以深交";
+      if (c.x >= 0 && c.y >= 0) return "一拍即合";
+      if (c.x < 0 && c.y < 0) return "感覺根本不可能";
+      return "慢熟，但深交後很忠誠";
+    }
+
+    /**
+     * 計算 Pearson 相關係數 (r) 與最小平方法線性迴歸 (slope, intercept)
+     */
+    function pearson(xs, ys) {
+      const n = xs.length;
+      if (n < 2) return { r: 0, slope: 0, intercept: 0 };
+      const mx = xs.reduce((a, b) => a + b, 0) / n;
+      const my = ys.reduce((a, b) => a + b, 0) / n;
+      let num = 0, dx = 0, dy = 0;
+      for (let i = 0; i < n; i++) {
+        const vx = xs[i] - mx;
+        const vy = ys[i] - my;
+        num += vx * vy;
+        dx += vx * vx;
+        dy += vy * vy;
+      }
+      const denom = Math.sqrt(dx * dy);
+      const r = denom === 0 ? 0 : num / denom;
+      const slope = dx === 0 ? 0 : num / dx;
+      const intercept = my - slope * mx;
+      return { r, slope, intercept };
+    }
+
+    function getFiltered() {
+      const q = state.search.trim().toLowerCase();
+      const cfg = METRIC_CONFIG[state.activeMetric];
+      return COUNTRIES.filter(c => {
+        if (state.region !== "ALL" && c.region !== state.region) return false;
+        if (cfg.getRaw(c) < state.minVal) return false;
+        if (q && !(c.zh.toLowerCase().includes(q) || c.en.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    function getNodeColor(c) {
+      if (state.mode === "region") return REGION_COLORS[c.region] || "#64748b";
+      const cfg = METRIC_CONFIG[state.mode] || METRIC_CONFIG.temp;
+      return cfg.colorFn(cfg.getRaw(c));
+    }
+
+    // Tooltip 控制
+    const tooltip = document.getElementById("tooltip");
+    function showTooltip(e, c) {
+      const comb = ((c.x + c.y) / 2).toFixed(1);
+      tooltip.innerHTML = `
+        <div class="font-bold text-sm mb-1.5">${c.flag} ${c.zh} <span class="font-normal text-slate-400 text-xs">${c.en}</span></div>
+        <div class="flex justify-between gap-4 text-slate-300"><span>象限分類</span><strong class="text-white">${getQuadrantName(c)}</strong></div>
+        <div class="flex justify-between gap-4 text-slate-300"><span>🌡️ 年平均氣溫</span><strong style="color:${METRIC_CONFIG.temp.colorFn(c.temp)}">${c.temp.toFixed(1)} °C</strong></div>
+        <div class="flex justify-between gap-4 text-slate-300"><span>💰 人均 GDP</span><strong class="text-emerald-300">$${c.gdp.toFixed(1)}k</strong></div>
+        <div class="flex justify-between gap-4 text-slate-300"><span>☀️ 年日照時數</span><strong class="text-amber-300">${c.sun.toLocaleString()} h</strong></div>
+        <div class="border-t border-slate-700 my-1"></div>
+        <div class="flex justify-between gap-4 text-slate-300"><span>交友容易度 (X)</span><strong class="text-white">${c.x > 0 ? "+" : ""}${c.x}</strong></div>
+        <div class="flex justify-between gap-4 text-slate-300"><span>當地人友善度 (Y)</span><strong class="text-white">${c.y > 0 ? "+" : ""}${c.y}</strong></div>
+        <div class="flex justify-between gap-4 text-slate-300"><span>綜合熱情指數</span><strong class="text-blue-300">${comb > 0 ? "+" : ""}${comb}</strong></div>
+      `;
+      tooltip.classList.remove("hidden");
+      moveTooltip(e);
+    }
+
+    function moveTooltip(e) {
+      const pad = 14;
+      let left = e.clientX + pad;
+      let top = e.clientY + pad;
+      if (left + 250 > window.innerWidth) left = e.clientX - 250;
+      if (top + 220 > window.innerHeight) top = e.clientY - 220;
+      tooltip.style.left = `${Math.max(8, left)}px`;
+      tooltip.style.top = `${Math.max(8, top)}px`;
+    }
+
+    function hideTooltip() {
+      tooltip.classList.add("hidden");
+    }
+
+    /**
+     * 繪製左側四象限分佈圖
+     */
+    function renderQuadrant(filteredSet) {
+      const svg = document.getElementById("quadrant-svg");
+      const W = 900, H = 675;
+      const cx = W / 2, cy = H / 2;
+
+      const mapX = x => cx + (x / 100) * (W / 2 - 28);
+      const mapY = y => cy - (y / 100) * (H / 2 - 28);
+
+      let html = `
+        <rect x="0" y="0" width="${cx}" height="${cy}" fill="#fefce8" />
+        <rect x="${cx}" y="0" width="${cx}" height="${cy}" fill="#ecfdf5" />
+        <rect x="0" y="${cy}" width="${cx}" height="${cy}" fill="#fff1f2" />
+        <rect x="${cx}" y="${cy}" width="${cx}" height="${cy}" fill="#eff6ff" />
+
+        <line x1="0" y1="${cy}" x2="${W}" y2="${cy}" stroke="#475569" stroke-width="1.5" />
+        <line x1="${cx}" y1="0" x2="${cx}" y2="${H}" stroke="#475569" stroke-width="1.5" />
+
+        <text x="16" y="28" fill="#a16207" font-size="15" font-weight="800">親切但難以深交</text>
+        <text x="${W - 16}" y="28" text-anchor="end" fill="#047857" font-size="15" font-weight="800">一拍即合</text>
+        <text x="16" y="${H - 16}" fill="#be123c" font-size="15" font-weight="800">感覺根本不可能</text>
+        <text x="${W - 16}" y="${H - 16}" text-anchor="end" fill="#1d4ed8" font-size="15" font-weight="800">慢熟，但深交後很忠誠</text>
+
+        <text x="${cx + 8}" y="22" fill="#334155" font-size="12" font-weight="700">↑ 當地人友善</text>
+        <text x="${cx + 8}" y="${H - 10}" fill="#334155" font-size="12" font-weight="700">↓ 當地人冷淡 / 內斂</text>
+        <text x="12" y="${cy - 8}" fill="#334155" font-size="12" font-weight="700">← 難以交友</text>
+        <text x="${W - 12}" y="${cy - 8}" text-anchor="end" fill="#334155" font-size="12" font-weight="700">容易交友 →</text>
+      `;
+
+      // 將被選取的國家排到最後繪製，避免標籤被遮擋
+      const ordered = [...COUNTRIES].sort((a, b) => (a.zh === state.selected ? 1 : b.zh === state.selected ? -1 : 0));
+
+      ordered.forEach(c => {
+        const px = mapX(c.x);
+        const py = mapY(c.y);
+        const visible = filteredSet.has(c);
+        const isSel = state.selected === c.zh;
+        const color = getNodeColor(c);
+        const cls = `node-group${visible ? "" : " dimmed"}${isSel ? " selected" : ""}`;
+
+        html += `
+          <g class="${cls}" data-zh="${c.zh}" transform="translate(${px.toFixed(1)}, ${py.toFixed(1)})">
+            ${isSel ? `<circle r="16" fill="${color}" fill-opacity="0.22" />` : ""}
+            <circle r="${isSel ? 10 : 7.5}" fill="${color}" fill-opacity="0.9" stroke="#ffffff" stroke-width="1.5" />
+            <text y="18" text-anchor="middle" font-size="${isSel ? 12.5 : 10.5}" font-weight="${isSel ? 800 : 600}" fill="#0f172a">${c.zh}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+      svg.querySelectorAll(".node-group").forEach(el => {
+        const c = COUNTRIES.find(item => item.zh === el.dataset.zh);
+        if (!c) return;
+        el.addEventListener("mouseenter", e => showTooltip(e, c));
+        el.addEventListener("mousemove", moveTooltip);
+        el.addEventListener("mouseleave", hideTooltip);
+        el.addEventListener("click", () => {
+          state.selected = state.selected === c.zh ? null : c.zh;
+          update();
+        });
+      });
+    }
+
+    /**
+     * 繪製右側氣溫相關性迴歸散佈圖
+     */
+    function renderCorrelation(filtered) {
+      const svg = document.getElementById("corr-svg");
+      const W = 520, H = 390;
+      const pad = { l: 46, r: 20, t: 22, b: 42 };
+      const pw = W - pad.l - pad.r;
+      const ph = H - pad.t - pad.b;
+
+      const minT = -7, maxT = 30;
+      const minV = -100, maxV = 100;
+
+      const mx = t => pad.l + ((t - minT) / (maxT - minT)) * pw;
+      const my = v => pad.t + (1 - (v - minV) / (maxV - minV)) * ph;
+
+      const getVal = c => state.yMetric === "x" ? c.x : state.yMetric === "y" ? c.y : (c.x + c.y) / 2;
+      const xs = filtered.map(c => c.temp);
+      const ys = filtered.map(getVal);
+      const reg = pearson(xs, ys);
+
+      let html = `<rect x="${pad.l}" y="${pad.t}" width="${pw}" height="${ph}" fill="#f8fafc" stroke="#cbd5e1" rx="6" />`;
+
+      [-5, 0, 5, 10, 15, 20, 25].forEach(t => {
+        const x = mx(t);
+        html += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="#e2e8f0" stroke-dasharray="3,3" />`;
+        html += `<text x="${x}" y="${H - pad.b + 16}" text-anchor="middle" font-size="11" fill="#64748b">${t}°C</text>`;
+      });
+
+      [-100, -50, 0, 50, 100].forEach(v => {
+        const y = my(v);
+        html += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="${v === 0 ? "#94a3b8" : "#e2e8f0"}" stroke-dasharray="${v === 0 ? "" : "3,3"}" />`;
+        html += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${v}</text>`;
+      });
+
+      html += `<text x="${pad.l + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">年平均氣溫 (°C)</text>`;
+
+      // 迴歸趨勢線
+      if (filtered.length >= 2) {
+        const x1 = minT;
+        const y1 = Math.max(minV, Math.min(maxV, reg.slope * x1 + reg.intercept));
+        const x2 = maxT;
+        const y2 = Math.max(minV, Math.min(maxV, reg.slope * x2 + reg.intercept));
+        html += `<line x1="${mx(x1)}" y1="${my(y1)}" x2="${mx(x2)}" y2="${my(y2)}" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="6,4" />`;
+        html += `<text x="${W - pad.r - 8}" y="${pad.t + 18}" text-anchor="end" font-size="12" font-weight="800" fill="#dc2626">r = ${reg.r.toFixed(2)} (R² = ${(reg.r * reg.r * 100).toFixed(0)}%)</text>`;
+      }
+
+      const ordered = [...filtered].sort((a, b) => (a.zh === state.selected ? 1 : b.zh === state.selected ? -1 : 0));
+
+      ordered.forEach(c => {
+        const px = mx(c.temp);
+        const py = my(getVal(c));
+        const isSel = state.selected === c.zh;
+        const color = getNodeColor(c);
+
+        html += `
+          <g class="corr-dot" data-zh="${c.zh}" style="cursor:pointer;">
+            ${isSel ? `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="13" fill="${color}" fill-opacity="0.22" />` : ""}
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isSel ? 8 : 5.2}" fill="${color}" fill-opacity="0.88" stroke="${isSel ? "#0f172a" : "#ffffff"}" stroke-width="${isSel ? 2.5 : 1}" />
+            ${isSel ? `<text x="${px.toFixed(1)}" y="${(py - 12).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">${c.flag} ${c.zh}</text>` : ""}
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+      svg.querySelectorAll(".corr-dot").forEach(el => {
+        const c = COUNTRIES.find(item => item.zh === el.dataset.zh);
+        if (!c) return;
+        el.addEventListener("mouseenter", e => showTooltip(e, c));
+        el.addEventListener("mousemove", moveTooltip);
+        el.addEventListener("mouseleave", hideTooltip);
+        el.addEventListener("click", () => {
+          state.selected = state.selected === c.zh ? null : c.zh;
+          update();
+        });
+      });
+    }
+
+    /**
+     * 更新頂部統計數據與底部鎖定資訊列
+     */
+    function updateStats(filtered) {
+      document.getElementById("count-visible").textContent = filtered.length;
+      document.getElementById("count-total").textContent = COUNTRIES.length;
+
+      const temps = filtered.map(c => c.temp);
+      const rx = pearson(temps, filtered.map(c => c.x)).r;
+      const ry = pearson(temps, filtered.map(c => c.y)).r;
+      const rcomb = pearson(temps, filtered.map(c => (c.x + c.y) / 2)).r;
+
+      document.getElementById("r-x").textContent = `r = ${rx.toFixed(2)}`;
+      document.getElementById("r2-x").textContent = `R² = ${(rx * rx * 100).toFixed(0)}%`;
+      document.getElementById("r-y").textContent = `r = ${ry.toFixed(2)}`;
+      document.getElementById("r2-y").textContent = `R² = ${(ry * ry * 100).toFixed(0)}%`;
+      document.getElementById("r-comb").textContent = `r = ${rcomb.toFixed(2)}`;
+      document.getElementById("r2-comb").textContent = `R² = ${(rcomb * rcomb * 100).toFixed(0)}%`;
+
+      if (temps.length > 0) {
+        const avg = temps.reduce((a, b) => a + b, 0) / temps.length;
+        document.getElementById("avg-temp").textContent = `${avg.toFixed(1)} °C`;
+        document.getElementById("temp-range-label").textContent = `(${Math.min(...temps).toFixed(1)} ~ ${Math.max(...temps).toFixed(1)}°C)`;
+      } else {
+        document.getElementById("avg-temp").textContent = "-";
+        document.getElementById("temp-range-label").textContent = "";
+      }
+
+      // 更新選取詳情列
+      const banner = document.getElementById("selected-banner");
+      const info = document.getElementById("selected-info");
+      const selCountry = COUNTRIES.find(c => c.zh === state.selected);
+      if (selCountry) {
+        const comb = ((selCountry.x + selCountry.y) / 2).toFixed(1);
+        info.innerHTML = `
+          <span class="font-bold text-base">${selCountry.flag} ${selCountry.zh}</span>
+          <span class="text-slate-300">象限：<strong class="text-white">${getQuadrantName(selCountry)}</strong></span>
+          <span class="text-slate-300">年均溫：<strong class="text-amber-300">${selCountry.temp.toFixed(1)}°C</strong></span>
+          <span class="text-slate-300">交友 X：<strong class="text-white">${selCountry.x > 0 ? "+" : ""}${selCountry.x}</strong></span>
+          <span class="text-slate-300">友善 Y：<strong class="text-white">${selCountry.y > 0 ? "+" : ""}${selCountry.y}</strong></span>
+          <span class="text-slate-300">綜合：<strong class="text-blue-300">${comb > 0 ? "+" : ""}${comb}</strong></span>
+        `;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    /**
+     * 繪製右側相關性迴歸散佈圖（支援氣溫、人均GDP對數刻度、日照時數）
+     */
+    function renderCorrelation(filtered) {
+      const svg = document.getElementById("corr-svg");
+      const cfg = METRIC_CONFIG[state.activeMetric];
+      const W = 520, H = 390;
+      const pad = { l: 46, r: 20, t: 22, b: 42 };
+      const pw = W - pad.l - pad.r;
+      const ph = H - pad.t - pad.b;
+
+      const minX = cfg.minDomain, maxX = cfg.maxDomain;
+      const minV = -100, maxV = 100;
+
+      const mx = v => pad.l + ((v - minX) / (maxX - minX)) * pw;
+      const my = v => pad.t + (1 - (v - minV) / (maxV - minV)) * ph;
+
+      const getVal = c => state.yMetric === "x" ? c.x : state.yMetric === "y" ? c.y : (c.x + c.y) / 2;
+      const xs = filtered.map(cfg.getStatX);
+      const ys = filtered.map(getVal);
+      const reg = pearson(xs, ys);
+
+      let html = `<rect x="${pad.l}" y="${pad.t}" width="${pw}" height="${ph}" fill="#f8fafc" stroke="#cbd5e1" rx="6" />`;
+
+      cfg.ticks.forEach(tv => {
+        const x = mx(tv);
+        html += `<line x1="${x}" y1="${pad.t}" x2="${x}" y2="${H - pad.b}" stroke="#e2e8f0" stroke-dasharray="3,3" />`;
+        html += `<text x="${x}" y="${H - pad.b + 16}" text-anchor="middle" font-size="11" fill="#64748b">${cfg.formatTick(tv)}</text>`;
+      });
+
+      [-100, -50, 0, 50, 100].forEach(v => {
+        const y = my(v);
+        html += `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="${v === 0 ? "#94a3b8" : "#e2e8f0"}" stroke-dasharray="${v === 0 ? "" : "3,3"}" />`;
+        html += `<text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">${v}</text>`;
+      });
+
+      html += `<text x="${pad.l + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">${cfg.axisTitle}</text>`;
+
+      // 迴歸趨勢線
+      if (filtered.length >= 2) {
+        const x1 = minX;
+        const y1 = Math.max(minV, Math.min(maxV, reg.slope * x1 + reg.intercept));
+        const x2 = maxX;
+        const y2 = Math.max(minV, Math.min(maxV, reg.slope * x2 + reg.intercept));
+        html += `<line x1="${mx(x1)}" y1="${my(y1)}" x2="${mx(x2)}" y2="${my(y2)}" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="6,4" />`;
+        html += `<text x="${W - pad.r - 8}" y="${pad.t + 18}" text-anchor="end" font-size="12" font-weight="800" fill="#dc2626">r = ${reg.r.toFixed(2)} (R² = ${(reg.r * reg.r * 100).toFixed(0)}%)</text>`;
+      }
+
+      const ordered = [...filtered].sort((a, b) => (a.zh === state.selected ? 1 : b.zh === state.selected ? -1 : 0));
+
+      ordered.forEach(c => {
+        const px = mx(cfg.getStatX(c));
+        const py = my(getVal(c));
+        const isSel = state.selected === c.zh;
+        const color = getNodeColor(c);
+
+        html += `
+          <g class="corr-dot" data-zh="${c.zh}" style="cursor:pointer;">
+            ${isSel ? `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="13" fill="${color}" fill-opacity="0.22" />` : ""}
+            <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isSel ? 8 : 5.2}" fill="${color}" fill-opacity="0.88" stroke="${isSel ? "#0f172a" : "#ffffff"}" stroke-width="${isSel ? 2.5 : 1}" />
+            ${isSel ? `<text x="${px.toFixed(1)}" y="${(py - 12).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">${c.flag} ${c.zh}</text>` : ""}
+          </g>
+        `;
+      });
+
+      svg.innerHTML = html;
+      svg.querySelectorAll(".corr-dot").forEach(el => {
+        const c = COUNTRIES.find(item => item.zh === el.dataset.zh);
+        if (!c) return;
+        el.addEventListener("mouseenter", e => showTooltip(e, c));
+        el.addEventListener("mousemove", moveTooltip);
+        el.addEventListener("mouseleave", hideTooltip);
+        el.addEventListener("click", () => {
+          state.selected = state.selected === c.zh ? null : c.zh;
+          update();
+        });
+      });
+    }
+
+    /**
+     * 更新頂部統計數據、洞察文字與底部鎖定資訊列
+     */
+    function updateStats(filtered) {
+      const cfg = METRIC_CONFIG[state.activeMetric];
+      document.getElementById("count-visible").textContent = filtered.length;
+      document.getElementById("count-total").textContent = COUNTRIES.length;
+
+      document.getElementById("stat-label-x").textContent = `${cfg.short} × 交友容易度 (X軸)`;
+      document.getElementById("stat-label-y").textContent = `${cfg.short} × 當地人友善度 (Y軸)`;
+      document.getElementById("stat-label-comb").textContent = `${cfg.short} × 綜合熱情指數`;
+      document.getElementById("stat-label-avg").textContent = `目前篩選平均${cfg.short}`;
+      document.getElementById("corr-title").textContent = cfg.corrTitle;
+      document.getElementById("corr-subtitle").textContent = cfg.corrSub;
+      document.getElementById("insight-text").innerHTML = cfg.insight;
+
+      const statXs = filtered.map(cfg.getStatX);
+      const rawVals = filtered.map(cfg.getRaw);
+      const rx = pearson(statXs, filtered.map(c => c.x)).r;
+      const ry = pearson(statXs, filtered.map(c => c.y)).r;
+      const rcomb = pearson(statXs, filtered.map(c => (c.x + c.y) / 2)).r;
+
+      document.getElementById("r-x").textContent = `r = ${rx.toFixed(2)}`;
+      document.getElementById("r2-x").textContent = `R² = ${(rx * rx * 100).toFixed(0)}%`;
+      document.getElementById("r-y").textContent = `r = ${ry.toFixed(2)}`;
+      document.getElementById("r2-y").textContent = `R² = ${(ry * ry * 100).toFixed(0)}%`;
+      document.getElementById("r-comb").textContent = `r = ${rcomb.toFixed(2)}`;
+      document.getElementById("r2-comb").textContent = `R² = ${(rcomb * rcomb * 100).toFixed(0)}%`;
+
+      if (rawVals.length > 0) {
+        const avg = rawVals.reduce((a, b) => a + b, 0) / rawVals.length;
+        document.getElementById("avg-metric").textContent = cfg.format(avg);
+        document.getElementById("metric-range-label").textContent = `(${cfg.format(Math.min(...rawVals))} ~ ${cfg.format(Math.max(...rawVals))})`;
+      } else {
+        document.getElementById("avg-metric").textContent = "-";
+        document.getElementById("metric-range-label").textContent = "";
+      }
+
+      // 同步更新底部結論區的三項指標即時相關係數對照
+      const combYs = filtered.map(c => (c.x + c.y) / 2);
+      const rTempAll = pearson(filtered.map(METRIC_CONFIG.temp.getStatX), combYs).r;
+      const rGdpAll = pearson(filtered.map(METRIC_CONFIG.gdp.getStatX), combYs).r;
+      const rSunAll = pearson(filtered.map(METRIC_CONFIG.sun.getStatX), combYs).r;
+      document.getElementById("comp-r-temp").textContent = `r = ${rTempAll >= 0 ? "+" : ""}${rTempAll.toFixed(2)} (R² = ${(rTempAll * rTempAll * 100).toFixed(0)}%)`;
+      document.getElementById("comp-r-gdp").textContent = `r = ${rGdpAll >= 0 ? "+" : ""}${rGdpAll.toFixed(2)} (R² = ${(rGdpAll * rGdpAll * 100).toFixed(0)}%)`;
+      document.getElementById("comp-r-sun").textContent = `r = ${rSunAll >= 0 ? "+" : ""}${rSunAll.toFixed(2)} (R² = ${(rSunAll * rSunAll * 100).toFixed(0)}%)`;
+
+      // 更新選取詳情列
+      const banner = document.getElementById("selected-banner");
+      const info = document.getElementById("selected-info");
+      const selCountry = COUNTRIES.find(c => c.zh === state.selected);
+      if (selCountry) {
+        const comb = ((selCountry.x + selCountry.y) / 2).toFixed(1);
+        info.innerHTML = `
+          <span class="font-bold text-base">${selCountry.flag} ${selCountry.zh}</span>
+          <span class="text-slate-300">象限：<strong class="text-white">${getQuadrantName(selCountry)}</strong></span>
+          <span class="text-slate-300">氣溫：<strong class="text-rose-300">${selCountry.temp.toFixed(1)}°C</strong></span>
+          <span class="text-slate-300">GDP：<strong class="text-emerald-300">$${selCountry.gdp.toFixed(1)}k</strong></span>
+          <span class="text-slate-300">日照：<strong class="text-amber-300">${selCountry.sun.toLocaleString()}h</strong></span>
+          <span class="text-slate-300">綜合：<strong class="text-blue-300">${comb > 0 ? "+" : ""}${comb}</strong></span>
+        `;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    /**
+     * 依目前數值指標同步滑桿範圍與顯示
+     */
+    function syncSliderToMetric() {
+      const cfg = METRIC_CONFIG[state.activeMetric];
+      const slider = document.getElementById("min-filter");
+      document.getElementById("slider-label").textContent = cfg.sliderLabel;
+      slider.min = cfg.sliderMin;
+      slider.max = cfg.sliderMax;
+      slider.step = cfg.sliderStep;
+      slider.value = cfg.sliderMin;
+      state.minVal = cfg.sliderMin;
+      document.getElementById("min-filter-val").textContent = cfg.formatSlider(state.minVal);
+    }
+
+    /**
+     * 更新圖例與重繪所有視圖
+     */
+    function update() {
+      try {
+        const filtered = getFiltered();
+        const filteredSet = new Set(filtered);
+        updateStats(filtered);
+        renderQuadrant(filteredSet);
+        renderCorrelation(filtered);
+
+        const scaleLegend = document.getElementById("scale-legend");
+        const regionLegend = document.getElementById("region-legend");
+        if (state.mode === "region") {
+          scaleLegend.classList.add("hidden");
+          scaleLegend.classList.remove("flex");
+          regionLegend.classList.remove("hidden");
+          regionLegend.classList.add("flex");
+        } else {
+          const cfg = METRIC_CONFIG[state.mode] || METRIC_CONFIG.temp;
+          document.getElementById("legend-min").textContent = cfg.legendMin;
+          document.getElementById("legend-max").textContent = cfg.legendMax;
+          document.getElementById("legend-bar").style.background = cfg.gradient;
+          scaleLegend.classList.remove("hidden");
+          scaleLegend.classList.add("flex");
+          regionLegend.classList.add("hidden");
+          regionLegend.classList.remove("flex");
+        }
+      } catch (err) {
+        console.error("圖表更新發生錯誤:", err);
+      }
+    }
+
+    // 初始化區域圖例與事件監聽
+    window.addEventListener("DOMContentLoaded", () => {
+      try {
+        const regionLegend = document.getElementById("region-legend");
+        regionLegend.innerHTML = Object.entries(REGION_COLORS)
+          .map(([name, color]) => `<span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:${color}"></span>${name}</span>`)
+          .join("");
+
+        document.getElementById("search-input").addEventListener("input", e => {
+          state.search = e.target.value;
+          update();
+        });
+
+        document.getElementById("region-select").addEventListener("change", e => {
+          state.region = e.target.value;
+          update();
+        });
+
+        document.getElementById("min-filter").addEventListener("input", e => {
+          state.minVal = Number(e.target.value);
+          const cfg = METRIC_CONFIG[state.activeMetric];
+          document.getElementById("min-filter-val").textContent = cfg.formatSlider(state.minVal);
+          update();
+        });
+
+        document.getElementById("y-metric").addEventListener("change", e => {
+          state.yMetric = e.target.value;
+          update();
+        });
+
+        document.querySelectorAll(".mode-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll(".mode-btn").forEach(b => {
+              b.classList.remove("bg-slate-900", "text-white", "shadow-sm");
+              b.classList.add("text-slate-600");
+            });
+            btn.classList.add("bg-slate-900", "text-white", "shadow-sm");
+            btn.classList.remove("text-slate-600");
+
+            const nextMode = btn.dataset.mode;
+            state.mode = nextMode;
+            if (nextMode !== "region" && state.activeMetric !== nextMode) {
+              state.activeMetric = nextMode;
+              syncSliderToMetric();
+            }
+            update();
+          });
+        });
+
+        document.getElementById("reset-btn").addEventListener("click", () => {
+          state = { mode: "temp", activeMetric: "temp", region: "ALL", search: "", minVal: -6, yMetric: "comb", selected: null };
+          document.getElementById("search-input").value = "";
+          document.getElementById("region-select").value = "ALL";
+          document.getElementById("y-metric").value = "comb";
+          syncSliderToMetric();
+          document.querySelectorAll(".mode-btn").forEach(b => {
+            const isTemp = b.dataset.mode === "temp";
+            b.classList.toggle("bg-slate-900", isTemp);
+            b.classList.toggle("text-white", isTemp);
+            b.classList.toggle("shadow-sm", isTemp);
+            b.classList.toggle("text-slate-600", !isTemp);
+          });
+          update();
+        });
+
+        document.getElementById("clear-selected").addEventListener("click", () => {
+          state.selected = null;
+          update();
+        });
+
+        document.querySelectorAll(".chip").forEach(chip => {
+          chip.addEventListener("click", () => {
+            const name = chip.dataset.focus;
+            state.selected = state.selected === name ? null : name;
+            update();
+          });
+        });
+
+        syncSliderToMetric();
+        update();
+      } catch (err) {
+        console.error("初始化失敗:", err);
+      }
+    });
+  </script>
+</body>
+</html>
